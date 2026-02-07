@@ -1,0 +1,1346 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Stick War Legacy Mini</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      --bg: #0b1020;
+      --panel: rgba(12, 18, 32, 0.92);
+      --accent: #4dd0ff;
+      --accent-ai: #ff5b5b;
+      --muted: #94a3b8;
+      --gold: #f7d14a;
+      --success: #6ee7b7;
+      --danger: #f87171;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: #e2e8f0;
+      overflow: hidden;
+    }
+
+    canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      background: linear-gradient(#0b1020, #142042 60%, #1f2b4a);
+    }
+
+    .ui {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      font-size: 14px;
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 12px;
+      padding: 16px;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.3);
+    }
+
+    .menu, .pause, .end-screen, .shop {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(7, 10, 20, 0.78);
+      pointer-events: auto;
+      z-index: 10;
+    }
+
+    .menu.hidden, .pause.hidden, .end-screen.hidden, .shop.hidden {
+      display: none;
+    }
+
+    .menu .panel, .pause .panel, .end-screen .panel, .shop .panel {
+      width: min(560px, 90vw);
+    }
+
+    .menu h1 { margin: 0 0 12px; }
+
+    .row {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    button, select {
+      background: #1f2a44;
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      border-radius: 8px;
+      padding: 8px 14px;
+      color: #e2e8f0;
+      cursor: pointer;
+      transition: transform 0.1s ease, background 0.2s ease;
+    }
+
+    button:hover { background: #2a3758; }
+    button:active { transform: scale(0.97); }
+
+    input[type="range"] { width: 100%; }
+
+    .hud {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      pointer-events: none;
+    }
+
+    .hud .panel {
+      padding: 10px 12px;
+    }
+
+    .hud .statue {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 180px;
+    }
+
+    .bar {
+      flex: 1;
+      height: 8px;
+      background: rgba(148, 163, 184, 0.2);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .bar span {
+      display: block;
+      height: 100%;
+      background: linear-gradient(90deg, #4ade80, #22d3ee);
+    }
+
+    .bar.ai span {
+      background: linear-gradient(90deg, #f87171, #fb7185);
+    }
+
+    .corner {
+      position: absolute;
+      bottom: 16px;
+      left: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      pointer-events: none;
+    }
+
+    .corner-right {
+      position: absolute;
+      bottom: 16px;
+      right: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      pointer-events: none;
+      align-items: flex-end;
+    }
+
+    .spawn-bar {
+      position: absolute;
+      left: 50%;
+      bottom: 12px;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .spawn-button {
+      min-width: 92px;
+      display: grid;
+      gap: 4px;
+      padding: 8px;
+      text-align: center;
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      background: rgba(15, 23, 42, 0.85);
+      border-radius: 10px;
+      position: relative;
+    }
+
+    .spawn-button .icon {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: rgba(148, 163, 184, 0.2);
+      margin: 0 auto;
+    }
+
+    .spawn-button .meta {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .spawn-button .tooltip {
+      position: absolute;
+      bottom: calc(100% + 6px);
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.95);
+      padding: 6px 8px;
+      border-radius: 8px;
+      font-size: 11px;
+      white-space: nowrap;
+      display: none;
+      pointer-events: none;
+    }
+
+    .spawn-button:hover .tooltip {
+      display: block;
+    }
+
+    .message {
+      position: absolute;
+      top: 55%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: rgba(15, 23, 42, 0.9);
+      padding: 10px 16px;
+      border-radius: 10px;
+      pointer-events: none;
+      font-size: 13px;
+    }
+
+    .shop-button {
+      position: absolute;
+      top: 72px;
+      right: 12px;
+      pointer-events: auto;
+    }
+
+    .stance-buttons {
+      display: flex;
+      gap: 6px;
+      pointer-events: auto;
+    }
+
+    .end-screen h2 { margin-top: 0; }
+
+    .upgrade-item {
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 10px;
+      padding: 10px;
+      display: grid;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+
+    .upgrade-item .status {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .controls {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.4;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game"></canvas>
+  <div class="ui">
+    <div class="menu" id="menu">
+      <div class="panel">
+        <h1>Stick War Legacy Mini</h1>
+        <p>Chọn độ khó, cấu hình âm lượng và bắt đầu cuộc chiến.</p>
+        <div class="row">
+          <label>
+            Difficulty
+            <select id="difficulty">
+              <option value="easy">Easy</option>
+              <option value="normal">Normal</option>
+              <option value="hard">Hard</option>
+            </select>
+          </label>
+          <label style="flex:1">
+            Volume
+            <input id="volume" type="range" min="0" max="1" step="0.01" />
+          </label>
+        </div>
+        <div class="row" style="margin-top:12px;">
+          <button id="start">Start</button>
+          <button id="reset">Reset Settings</button>
+        </div>
+        <div class="controls" style="margin-top:12px;">
+          <strong>Controls:</strong> A/D hoặc ←/→ kéo camera, Wheel zoom, Space về căn cứ,
+          1–5 spawn unit, Q/E đổi stance, click đất để đặt rally flag, P pause.
+        </div>
+      </div>
+    </div>
+
+    <div class="hud" id="hud">
+      <div class="panel statue">
+        <span>Statue</span>
+        <div class="bar"><span id="playerHp"></span></div>
+      </div>
+      <div class="panel" id="timer">00:00</div>
+      <div class="panel statue">
+        <span>Enemy</span>
+        <div class="bar ai"><span id="aiHp"></span></div>
+      </div>
+    </div>
+
+    <div class="corner">
+      <div class="panel" id="gold">Gold: 0</div>
+      <div class="panel" id="pop">Pop: 0/0</div>
+    </div>
+
+    <div class="corner-right">
+      <div class="panel stance-buttons">
+        <button id="stanceHold">Hold (Q)</button>
+        <button id="stancePush">Push (E)</button>
+      </div>
+    </div>
+
+    <button class="shop-button" id="openShop">Upgrades</button>
+
+    <div class="spawn-bar" id="spawnBar"></div>
+
+    <div class="pause hidden" id="pause">
+      <div class="panel">
+        <h2>Paused</h2>
+        <div class="row">
+          <button id="resume">Resume</button>
+          <button id="restart">Restart</button>
+          <button id="backMenu">Back to Menu</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="shop hidden" id="shop">
+      <div class="panel">
+        <h2>Upgrades</h2>
+        <div id="upgradeList"></div>
+        <button id="closeShop">Close</button>
+      </div>
+    </div>
+
+    <div class="end-screen hidden" id="endScreen">
+      <div class="panel">
+        <h2 id="endTitle"></h2>
+        <div id="endStats"></div>
+        <div class="row" style="margin-top:12px;">
+          <button id="endRestart">Restart</button>
+          <button id="endMenu">Back to Menu</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="message" id="message" style="display:none;"></div>
+  </div>
+
+  <script>
+    // Config
+    const CONFIG = {
+      worldWidth: 4200,
+      groundY: 380,
+      maxEntities: 80,
+      laneHeight: 120,
+      baseOffset: 140,
+      zoom: { min: 0.6, max: 1.3, speed: 0.0015 },
+      cameraSpeed: 420,
+      popBase: 15,
+      popCapUpgrade: 10,
+    };
+
+    const UNIT_TYPES = {
+      miner: { name: "Miner", hp: 60, damage: 8, range: 20, cooldown: 0.8, move: 58, cost: 80, pop: 1 },
+      swordsman: { name: "Swordsman", hp: 110, damage: 24, range: 32, cooldown: 0.7, move: 72, cost: 120, pop: 2 },
+      spearman: { name: "Spearman", hp: 130, damage: 28, range: 44, cooldown: 0.9, move: 62, cost: 150, pop: 2 },
+      archer: { name: "Archer", hp: 85, damage: 22, range: 220, cooldown: 1.2, move: 70, cost: 160, pop: 2 },
+      giant: { name: "Giant", hp: 320, damage: 60, range: 48, cooldown: 1.6, move: 44, cost: 280, pop: 4 },
+    };
+
+    const DIFFICULTY = {
+      easy: { aiGoldRate: 4, aiSpawnRate: 3.4, aiAggro: 0.5 },
+      normal: { aiGoldRate: 6, aiSpawnRate: 2.6, aiAggro: 0.7 },
+      hard: { aiGoldRate: 8, aiSpawnRate: 2.1, aiAggro: 0.9 },
+    };
+
+    const UPGRADES = [
+      { id: "fastMining", name: "Faster Mining", cost: 220, desc: "+30% tốc độ đào", type: "eco" },
+      { id: "betterYield", name: "Better Yield", cost: 260, desc: "+25% vàng mỗi chuyến", type: "eco" },
+      { id: "popCap", name: "Pop Cap", cost: 240, desc: "+10 pop cap", type: "eco" },
+      { id: "armor", name: "Armor Training", cost: 260, desc: "+15% HP quân", type: "mil" },
+      { id: "weapon", name: "Weapon Training", cost: 260, desc: "+15% damage", type: "mil" },
+      { id: "discipline", name: "Discipline", cost: 240, desc: "Giảm 15% cooldown", type: "mil" },
+    ];
+
+    // Input
+    const input = {
+      left: false,
+      right: false,
+      rally: null,
+      stance: "hold",
+      pause: false,
+      zoom: 1,
+    };
+
+    const hotkeys = {
+      Digit1: "miner",
+      Digit2: "swordsman",
+      Digit3: "spearman",
+      Digit4: "archer",
+      Digit5: "giant",
+    };
+
+    // Math & Utils
+    const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const rand = (min, max) => Math.random() * (max - min) + min;
+    const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+
+    const formatTime = (seconds) => {
+      const m = Math.floor(seconds / 60).toString().padStart(2, "0");
+      const s = Math.floor(seconds % 60).toString().padStart(2, "0");
+      return `${m}:${s}`;
+    };
+
+    const poolFactory = (createFn, size) => {
+      const pool = [];
+      for (let i = 0; i < size; i += 1) pool.push(createFn());
+      return {
+        obtain() {
+          return pool.length ? pool.pop() : createFn();
+        },
+        release(item) {
+          pool.push(item);
+        },
+      };
+    };
+
+    // Core Loop
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+    let lastTime = 0;
+    let elapsed = 0;
+    let running = false;
+
+    // Camera
+    const camera = {
+      x: 0,
+      y: 0,
+      targetX: 0,
+      zoom: 1,
+    };
+
+    // World
+    const world = {
+      playerBase: { x: 120, hp: 1000, maxHp: 1000 },
+      aiBase: { x: CONFIG.worldWidth - 120, hp: 1000, maxHp: 1000 },
+      mine: { x: CONFIG.worldWidth / 2, y: CONFIG.groundY - 30 },
+      weather: Array.from({ length: 20 }, () => ({
+        x: rand(0, CONFIG.worldWidth),
+        y: rand(60, 160),
+        speed: rand(6, 16),
+        alpha: rand(0.2, 0.5),
+      })),
+    };
+
+    // Entities
+    const entities = [];
+    const projectiles = [];
+    const floatingTexts = [];
+    const dusts = [];
+
+    const projectilePool = poolFactory(() => ({ active: false }), 20);
+    const textPool = poolFactory(() => ({ active: false }), 20);
+    const dustPool = poolFactory(() => ({ active: false }), 30);
+
+    const stats = {
+      gold: 220,
+      pop: 0,
+      popCap: CONFIG.popBase,
+      goldMined: 0,
+      unitsSpawned: 0,
+      unitsLost: 0,
+      time: 0,
+    };
+
+    const upgrades = new Set();
+
+    const rallyFlag = { x: world.playerBase.x + 120, y: CONFIG.groundY, active: true };
+
+    // Units (Stickman Rig)
+    const createUnit = (type, team) => {
+      const base = UNIT_TYPES[type];
+      const scale = type === "giant" ? 1.5 : 1;
+      const maxHp = applyUpgradeHp(base.hp);
+      return {
+        type,
+        team,
+        x: team === "player" ? world.playerBase.x + 40 : world.aiBase.x - 40,
+        y: CONFIG.groundY,
+        vx: 0,
+        state: "idle",
+        hp: maxHp,
+        maxHp,
+        target: null,
+        cooldown: 0,
+        animTime: rand(0, Math.PI * 2),
+        scale,
+        carrying: 0,
+        ragdoll: 0,
+        morale: 0,
+      };
+    };
+
+    // Projectiles & FX
+    const spawnProjectile = (from, target) => {
+      const projectile = projectilePool.obtain();
+      projectile.active = true;
+      projectile.x = from.x;
+      projectile.y = from.y - 40;
+      projectile.vx = (target.x - from.x) * 0.9;
+      projectile.vy = -140;
+      projectile.time = 0;
+      projectile.source = from;
+      projectiles.push(projectile);
+    };
+
+    const spawnFloatingText = (x, y, text, color) => {
+      const item = textPool.obtain();
+      item.active = true;
+      item.x = x;
+      item.y = y;
+      item.text = text;
+      item.color = color;
+      item.life = 1.2;
+      item.vy = -30;
+      floatingTexts.push(item);
+    };
+
+    const spawnDust = (x, y, count = 5) => {
+      for (let i = 0; i < count; i += 1) {
+        const dust = dustPool.obtain();
+        dust.active = true;
+        dust.x = x + rand(-10, 10);
+        dust.y = y + rand(-6, 6);
+        dust.vx = rand(-20, 20);
+        dust.vy = rand(-20, -5);
+        dust.life = rand(0.4, 0.8);
+        dusts.push(dust);
+      }
+    };
+
+    // AI
+    const ai = {
+      gold: 220,
+      pop: 0,
+      nextSpawn: 0,
+      stance: "hold",
+    };
+
+    // UI
+    const menuEl = document.getElementById("menu");
+    const pauseEl = document.getElementById("pause");
+    const hudEl = document.getElementById("hud");
+    const messageEl = document.getElementById("message");
+    const endScreenEl = document.getElementById("endScreen");
+    const shopEl = document.getElementById("shop");
+
+    const spawnBar = document.getElementById("spawnBar");
+    const goldEl = document.getElementById("gold");
+    const popEl = document.getElementById("pop");
+    const playerHpEl = document.getElementById("playerHp");
+    const aiHpEl = document.getElementById("aiHp");
+    const timerEl = document.getElementById("timer");
+
+    const difficultySelect = document.getElementById("difficulty");
+    const volumeSlider = document.getElementById("volume");
+
+    // Audio (WebAudio)
+    const audio = {
+      ctx: null,
+      volume: 0.6,
+      init() {
+        if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+      },
+      play(freq, duration, type = "sine") {
+        if (!this.ctx) return;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.value = freq;
+        gain.gain.value = this.volume * 0.12;
+        osc.connect(gain).connect(this.ctx.destination);
+        osc.start();
+        osc.stop(this.ctx.currentTime + duration);
+      },
+      click() { this.play(420, 0.08, "square"); },
+      spawn() { this.play(520, 0.12, "triangle"); },
+      sword() { this.play(220, 0.12, "sawtooth"); },
+      spear() { this.play(260, 0.12, "sawtooth"); },
+      arrow() { this.play(360, 0.08, "triangle"); },
+      slam() { this.play(120, 0.18, "sawtooth"); },
+      victory() { this.play(620, 0.3, "triangle"); },
+      defeat() { this.play(180, 0.4, "sine"); },
+    };
+
+    // Save/Load
+    const SETTINGS_KEY = "stickwarlegacy_settings";
+    const loadSettings = () => {
+      const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}");
+      difficultySelect.value = saved.difficulty || "normal";
+      volumeSlider.value = saved.volume ?? 0.6;
+      audio.volume = Number(volumeSlider.value);
+      return saved;
+    };
+
+    const saveSettings = () => {
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify({
+        difficulty: difficultySelect.value,
+        volume: audio.volume,
+        tutorialSeen: true,
+      }));
+    };
+
+    // Debug
+    const debug = {
+      lastMessage: "",
+      show(msg, duration = 1.8) {
+        if (this.lastMessage === msg) return;
+        this.lastMessage = msg;
+        messageEl.textContent = msg;
+        messageEl.style.display = "block";
+        clearTimeout(this.timer);
+        this.timer = setTimeout(() => {
+          messageEl.style.display = "none";
+          this.lastMessage = "";
+        }, duration * 1000);
+      },
+    };
+
+    const applyUpgradeHp = (hp) => (upgrades.has("armor") ? hp * 1.15 : hp);
+    const applyUpgradeDamage = (damage) => (upgrades.has("weapon") ? damage * 1.15 : damage);
+    const applyUpgradeCooldown = (cooldown) => (upgrades.has("discipline") ? cooldown * 0.85 : cooldown);
+
+    const updatePopCap = () => {
+      stats.popCap = CONFIG.popBase + (upgrades.has("popCap") ? CONFIG.popCapUpgrade : 0);
+    };
+
+    const updateUI = () => {
+      goldEl.textContent = `Gold: ${Math.floor(stats.gold)}`;
+      popEl.textContent = `Pop: ${stats.pop}/${stats.popCap}`;
+      playerHpEl.style.width = `${(world.playerBase.hp / world.playerBase.maxHp) * 100}%`;
+      aiHpEl.style.width = `${(world.aiBase.hp / world.aiBase.maxHp) * 100}%`;
+      timerEl.textContent = formatTime(stats.time);
+    };
+
+    const createSpawnButtons = () => {
+      spawnBar.innerHTML = "";
+      Object.keys(UNIT_TYPES).forEach((key, index) => {
+        const type = UNIT_TYPES[key];
+        const button = document.createElement("button");
+        button.className = "spawn-button";
+        button.dataset.unit = key;
+        button.innerHTML = `
+          <div class="icon"></div>
+          <div>${type.name}</div>
+          <div class="meta">${type.cost}g / ${type.pop}p</div>
+          <div class="tooltip">Hotkey ${index + 1}</div>
+        `;
+        button.addEventListener("click", () => spawnUnit(key, "player"));
+        spawnBar.appendChild(button);
+      });
+    };
+
+    const setupUpgrades = () => {
+      const list = document.getElementById("upgradeList");
+      list.innerHTML = "";
+      UPGRADES.forEach((upg) => {
+        const item = document.createElement("div");
+        item.className = "upgrade-item";
+        const owned = upgrades.has(upg.id);
+        item.innerHTML = `
+          <strong>${upg.name}</strong>
+          <div>${upg.desc}</div>
+          <div class="status">${owned ? "Purchased" : `Cost: ${upg.cost} gold`}</div>
+          <button ${owned ? "disabled" : ""}>${owned ? "Owned" : "Purchase"}</button>
+        `;
+        const button = item.querySelector("button");
+        button.addEventListener("click", () => {
+          if (upgrades.has(upg.id)) return;
+          if (stats.gold < upg.cost) {
+            debug.show("Not enough gold");
+            return;
+          }
+          stats.gold -= upg.cost;
+          upgrades.add(upg.id);
+          updatePopCap();
+          setupUpgrades();
+        });
+        list.appendChild(item);
+      });
+    };
+
+    const spawnUnit = (type, team) => {
+      const unitData = UNIT_TYPES[type];
+      if (team === "player") {
+        if (stats.pop + unitData.pop > stats.popCap) {
+          debug.show("Pop cap reached");
+          return;
+        }
+        if (stats.gold < unitData.cost) {
+          debug.show("Not enough gold");
+          return;
+        }
+        if (entities.length >= CONFIG.maxEntities) {
+          debug.show("Entity cap reached");
+          return;
+        }
+        stats.gold -= unitData.cost;
+        stats.pop += unitData.pop;
+      } else {
+        if (ai.pop + unitData.pop > stats.popCap + 5) return;
+        if (ai.gold < unitData.cost) return;
+        ai.gold -= unitData.cost;
+        ai.pop += unitData.pop;
+      }
+
+      entities.push(createUnit(type, team));
+      stats.unitsSpawned += team === "player" ? 1 : 0;
+      audio.spawn();
+    };
+
+    const damageUnit = (target, amount, isCrit = false) => {
+      target.hp -= amount;
+      spawnFloatingText(target.x, target.y - 40, isCrit ? "CRIT!" : `-${Math.floor(amount)}`, isCrit ? "#facc15" : "#fca5a5");
+      spawnDust(target.x, target.y, isCrit ? 10 : 6);
+      if (target.type === "giant") screenShake(6);
+      else screenShake(3);
+    };
+
+    const screenShake = (intensity) => {
+      camera.shake = Math.max(camera.shake || 0, intensity);
+    };
+
+    const updateCamera = (dt) => {
+      const dir = (input.left ? -1 : 0) + (input.right ? 1 : 0);
+      camera.targetX += dir * CONFIG.cameraSpeed * dt;
+      camera.targetX = clamp(camera.targetX, 0, CONFIG.worldWidth - canvas.width / camera.zoom);
+      camera.x = lerp(camera.x, camera.targetX, 0.12);
+      camera.zoom = lerp(camera.zoom, input.zoom, 0.15);
+    };
+
+    const resetGame = () => {
+      entities.length = 0;
+      projectiles.length = 0;
+      floatingTexts.length = 0;
+      dusts.length = 0;
+      world.playerBase.hp = world.playerBase.maxHp;
+      world.aiBase.hp = world.aiBase.maxHp;
+      stats.gold = 220;
+      stats.pop = 0;
+      stats.goldMined = 0;
+      stats.unitsSpawned = 0;
+      stats.unitsLost = 0;
+      stats.time = 0;
+      ai.gold = 220;
+      ai.pop = 0;
+      ai.nextSpawn = 0;
+      rallyFlag.x = world.playerBase.x + 160;
+      rallyFlag.active = true;
+      camera.x = 0;
+      camera.targetX = 0;
+      input.zoom = 1;
+      input.stance = "hold";
+      updatePopCap();
+      updateUI();
+    };
+
+    const endGame = (result) => {
+      running = false;
+      endScreenEl.classList.remove("hidden");
+      document.getElementById("endTitle").textContent = result === "victory" ? "Victory" : "Defeat";
+      document.getElementById("endStats").innerHTML = `
+        <div>Time: ${formatTime(stats.time)}</div>
+        <div>Gold mined: ${Math.floor(stats.goldMined)}</div>
+        <div>Units spawned: ${stats.unitsSpawned}</div>
+        <div>Units lost: ${stats.unitsLost}</div>
+      `;
+      if (result === "victory") audio.victory();
+      else audio.defeat();
+    };
+
+    const handleStance = () => {
+      input.stance = input.stance === "hold" ? "push" : "hold";
+    };
+
+    const updateMorale = () => {
+      const groups = {};
+      entities.forEach((unit) => {
+        if (unit.team !== "player") return;
+        if (!groups[unit.type]) groups[unit.type] = [];
+        groups[unit.type].push(unit);
+      });
+      Object.values(groups).forEach((units) => {
+        units.forEach((unit) => {
+          const nearby = units.filter((other) => other !== unit && Math.abs(other.x - unit.x) < 120);
+          unit.morale = nearby.length >= 2 ? 0.15 : 0;
+        });
+      });
+    };
+
+    const updateUnits = (dt) => {
+      updateMorale();
+      entities.forEach((unit) => {
+        if (unit.hp <= 0) {
+          unit.state = "dead";
+          unit.ragdoll += dt;
+          return;
+        }
+
+        unit.animTime += dt * (unit.state === "attack" ? 4 : 3);
+
+        const enemies = entities.filter((other) => other.team !== unit.team && other.hp > 0);
+        const inRange = enemies.filter((enemy) => Math.abs(enemy.x - unit.x) <= UNIT_TYPES[unit.type].range);
+        const closest = inRange.sort((a, b) => Math.abs(a.x - unit.x) - Math.abs(b.x - unit.x))[0];
+
+        unit.cooldown = Math.max(0, unit.cooldown - dt);
+
+        const target = closest || null;
+        unit.target = target;
+
+        if (unit.type === "miner") {
+          updateMiner(unit, dt);
+          return;
+        }
+
+        if (target) {
+          if (unit.cooldown <= 0) {
+            performAttack(unit, target);
+          } else {
+            unit.state = "attack";
+          }
+        } else {
+          const targetX = unit.team === "player"
+            ? (input.stance === "push" ? world.aiBase.x - 120 : rallyFlag.x)
+            : (ai.stance === "push" ? world.playerBase.x + 120 : world.aiBase.x - 160);
+          const direction = targetX > unit.x ? 1 : -1;
+          unit.x += direction * UNIT_TYPES[unit.type].move * dt;
+          unit.state = "walk";
+        }
+      });
+    };
+
+    const updateMiner = (unit, dt) => {
+      const miningSpeed = upgrades.has("fastMining") ? 1.3 : 1;
+      const yieldMultiplier = upgrades.has("betterYield") ? 1.25 : 1;
+      if (unit.carrying > 0) {
+        const targetX = unit.team === "player" ? world.playerBase.x + 40 : world.aiBase.x - 40;
+        const direction = targetX > unit.x ? 1 : -1;
+        unit.x += direction * UNIT_TYPES.miner.move * dt;
+        if (Math.abs(unit.x - targetX) < 8) {
+          if (unit.team === "player") {
+            stats.gold += unit.carrying * yieldMultiplier;
+            stats.goldMined += unit.carrying * yieldMultiplier;
+          } else {
+            ai.gold += unit.carrying * yieldMultiplier;
+          }
+          unit.carrying = 0;
+        }
+        unit.state = "walk";
+      } else {
+        const direction = world.mine.x > unit.x ? 1 : -1;
+        unit.x += direction * UNIT_TYPES.miner.move * dt;
+        if (Math.abs(unit.x - world.mine.x) < 8) {
+          unit.state = "attack";
+          unit.cooldown -= dt * miningSpeed;
+          if (unit.cooldown <= 0) {
+            unit.carrying = 20;
+            unit.cooldown = 1.5;
+            spawnDust(unit.x, unit.y, 4);
+          }
+        } else {
+          unit.state = "walk";
+        }
+      }
+    };
+
+    const performAttack = (unit, target) => {
+      const base = UNIT_TYPES[unit.type];
+      unit.state = "attack";
+      unit.cooldown = applyUpgradeCooldown(base.cooldown);
+      const damage = applyUpgradeDamage(base.damage) * (1 + unit.morale);
+      const crit = Math.random() < 0.1;
+      const finalDamage = crit ? damage * 1.6 : damage;
+
+      if (unit.type === "archer") {
+        spawnProjectile(unit, target);
+        audio.arrow();
+      } else {
+        damageUnit(target, finalDamage, crit);
+        if (unit.type === "swordsman") audio.sword();
+        if (unit.type === "spearman") audio.spear();
+        if (unit.type === "giant") audio.slam();
+      }
+
+      spawnDust(unit.x, unit.y, unit.type === "giant" ? 8 : 4);
+    };
+
+    const updateProjectiles = (dt) => {
+      for (let i = projectiles.length - 1; i >= 0; i -= 1) {
+        const p = projectiles[i];
+        if (!p.active) continue;
+        p.time += dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt + 200 * dt * dt;
+        const target = p.source.target;
+        if (target && Math.abs(p.x - target.x) < 10 && p.y >= target.y - 60) {
+          damageUnit(target, applyUpgradeDamage(UNIT_TYPES.archer.damage));
+          projectiles.splice(i, 1);
+          p.active = false;
+          projectilePool.release(p);
+        } else if (p.x < 0 || p.x > CONFIG.worldWidth) {
+          projectiles.splice(i, 1);
+          p.active = false;
+          projectilePool.release(p);
+        }
+      }
+    };
+
+    const updateFloatingTexts = (dt) => {
+      for (let i = floatingTexts.length - 1; i >= 0; i -= 1) {
+        const text = floatingTexts[i];
+        text.life -= dt;
+        text.y += text.vy * dt;
+        if (text.life <= 0) {
+          floatingTexts.splice(i, 1);
+          text.active = false;
+          textPool.release(text);
+        }
+      }
+    };
+
+    const updateDusts = (dt) => {
+      for (let i = dusts.length - 1; i >= 0; i -= 1) {
+        const dust = dusts[i];
+        dust.life -= dt;
+        dust.x += dust.vx * dt;
+        dust.y += dust.vy * dt;
+        dust.vy += 30 * dt;
+        if (dust.life <= 0) {
+          dusts.splice(i, 1);
+          dust.active = false;
+          dustPool.release(dust);
+        }
+      }
+    };
+
+    const updateBases = (dt) => {
+      const playerEnemies = entities.filter((unit) => unit.team === "ai" && unit.hp > 0 && Math.abs(unit.x - world.playerBase.x) < 70);
+      const aiEnemies = entities.filter((unit) => unit.team === "player" && unit.hp > 0 && Math.abs(unit.x - world.aiBase.x) < 70);
+
+      playerEnemies.forEach((unit) => {
+        world.playerBase.hp -= UNIT_TYPES[unit.type].damage * dt * 0.4;
+      });
+      aiEnemies.forEach((unit) => {
+        world.aiBase.hp -= UNIT_TYPES[unit.type].damage * dt * 0.4;
+      });
+
+      if (world.playerBase.hp <= 0) endGame("defeat");
+      if (world.aiBase.hp <= 0) endGame("victory");
+    };
+
+    const updateAI = (dt) => {
+      const diff = DIFFICULTY[difficultySelect.value];
+      ai.gold += diff.aiGoldRate * dt;
+      ai.nextSpawn -= dt;
+
+      const aiMiners = entities.filter((u) => u.team === "ai" && u.type === "miner" && u.hp > 0).length;
+      const aiArmy = entities.filter((u) => u.team === "ai" && u.type !== "miner" && u.hp > 0).length;
+      const playerArmy = entities.filter((u) => u.team === "player" && u.type !== "miner" && u.hp > 0).length;
+
+      if (ai.nextSpawn <= 0) {
+        const shouldMine = ai.gold < 180 || aiMiners < 2;
+        if (shouldMine) {
+          spawnUnit("miner", "ai");
+        } else {
+          const phase = stats.time;
+          let choice = "swordsman";
+          if (phase < 120) choice = Math.random() < 0.4 ? "swordsman" : "spearman";
+          else if (phase < 240) choice = Math.random() < 0.4 ? "archer" : "spearman";
+          else choice = Math.random() < 0.3 ? "giant" : "archer";
+          spawnUnit(choice, "ai");
+        }
+        ai.nextSpawn = diff.aiSpawnRate + rand(0, 0.6);
+      }
+
+      const statuePressure = world.aiBase.hp < world.aiBase.maxHp * 0.5;
+      if (aiArmy > playerArmy * diff.aiAggro || statuePressure) ai.stance = "push";
+      else ai.stance = "hold";
+    };
+
+    const cleanupEntities = () => {
+      for (let i = entities.length - 1; i >= 0; i -= 1) {
+        const unit = entities[i];
+        if (unit.hp > 0) continue;
+        if (unit.ragdoll > 1.4) {
+          entities.splice(i, 1);
+          stats.unitsLost += unit.team === "player" ? 1 : 0;
+          if (unit.team === "player") stats.pop -= UNIT_TYPES[unit.type].pop;
+          if (unit.team === "ai") ai.pop -= UNIT_TYPES[unit.type].pop;
+        }
+      }
+    };
+
+    const drawStickman = (unit) => {
+      const color = unit.team === "player" ? "#4dd0ff" : "#ff5b5b";
+      const base = UNIT_TYPES[unit.type];
+      const scale = unit.scale;
+      const x = unit.x;
+      const y = unit.y;
+      const swing = Math.sin(unit.animTime);
+      const step = unit.state === "walk" ? swing * 10 : swing * 4;
+      const armSwing = unit.state === "attack" ? swing * 12 : swing * 6;
+      const alpha = unit.hp <= 0 ? 1 - unit.ragdoll / 1.4 : 1;
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.strokeStyle = color;
+      ctx.fillStyle = color;
+      ctx.lineWidth = unit.type === "giant" ? 6 : 3;
+
+      ctx.beginPath();
+      ctx.ellipse(x, y + 8, 18 * scale, 6 * scale, 0, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(0,0,0,0.25)";
+      ctx.fill();
+      ctx.fillStyle = color;
+
+      ctx.beginPath();
+      ctx.arc(x, y - 52 * scale, 10 * scale, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(x, y - 20 * scale, 4 * scale, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(x, y - 42 * scale);
+      ctx.lineTo(x, y - 12 * scale);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(x, y - 32 * scale);
+      ctx.lineTo(x - 14 * scale, y - 10 * scale + armSwing * 0.2);
+      ctx.lineTo(x - 18 * scale, y + 6 * scale);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(x, y - 32 * scale);
+      ctx.lineTo(x + 14 * scale, y - 10 * scale - armSwing * 0.2);
+      ctx.lineTo(x + 18 * scale, y + 6 * scale);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(x, y - 12 * scale);
+      ctx.lineTo(x - 10 * scale, y + 14 * scale + step);
+      ctx.lineTo(x - 6 * scale, y + 30 * scale + step);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(x, y - 12 * scale);
+      ctx.lineTo(x + 10 * scale, y + 14 * scale - step);
+      ctx.lineTo(x + 6 * scale, y + 30 * scale - step);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.ellipse(x - 18 * scale, y + 6 * scale, 5 * scale, 3 * scale, 0.2, 0, Math.PI * 2);
+      ctx.ellipse(x + 18 * scale, y + 6 * scale, 5 * scale, 3 * scale, -0.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.ellipse(x - 6 * scale, y + 30 * scale + step, 6 * scale, 3 * scale, 0.4, 0, Math.PI * 2);
+      ctx.ellipse(x + 6 * scale, y + 30 * scale - step, 6 * scale, 3 * scale, -0.4, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (unit.type === "miner") {
+        ctx.beginPath();
+        ctx.arc(x - 6 * scale, y - 58 * scale, 10 * scale, 0, Math.PI);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(x + 20 * scale, y - 20 * scale);
+        ctx.lineTo(x + 32 * scale, y - 40 * scale);
+        ctx.lineTo(x + 26 * scale, y - 46 * scale);
+        ctx.stroke();
+      }
+
+      if (unit.type === "swordsman") {
+        ctx.beginPath();
+        ctx.moveTo(x + 18 * scale, y - 8 * scale);
+        ctx.lineTo(x + 36 * scale, y - 30 * scale);
+        ctx.stroke();
+      }
+
+      if (unit.type === "spearman") {
+        ctx.beginPath();
+        ctx.moveTo(x + 18 * scale, y - 8 * scale);
+        ctx.lineTo(x + 48 * scale, y - 24 * scale);
+        ctx.stroke();
+      }
+
+      if (unit.type === "archer") {
+        ctx.beginPath();
+        ctx.arc(x + 20 * scale, y - 20 * scale, 10 * scale, Math.PI * 0.4, Math.PI * 1.6);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(x - 12 * scale, y - 40 * scale);
+        ctx.lineTo(x - 4 * scale, y - 62 * scale);
+        ctx.stroke();
+      }
+
+      if (unit.type === "giant") {
+        ctx.beginPath();
+        ctx.moveTo(x - 20 * scale, y - 32 * scale);
+        ctx.lineTo(x + 20 * scale, y - 32 * scale);
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    };
+
+    const drawWorld = () => {
+      ctx.save();
+      ctx.scale(camera.zoom, camera.zoom);
+      ctx.translate(-camera.x + (camera.shake || 0) * rand(-1, 1), 0);
+
+      const skyGradient = ctx.createLinearGradient(0, 0, 0, CONFIG.groundY);
+      skyGradient.addColorStop(0, "#0b1020");
+      skyGradient.addColorStop(1, "#243b63");
+      ctx.fillStyle = skyGradient;
+      ctx.fillRect(camera.x, 0, canvas.width / camera.zoom, canvas.height / camera.zoom);
+
+      ctx.fillStyle = "rgba(40, 63, 112, 0.5)";
+      for (let i = 0; i < 3; i += 1) {
+        const offset = (camera.x * (0.1 + i * 0.07)) % 600;
+        ctx.fillRect(-offset, 140 + i * 30, CONFIG.worldWidth + 600, 60);
+      }
+
+      world.weather.forEach((cloud) => {
+        ctx.fillStyle = `rgba(180,200,220,${cloud.alpha})`;
+        ctx.beginPath();
+        ctx.ellipse(cloud.x, cloud.y, 60, 18, 0, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      ctx.fillStyle = "#20334f";
+      ctx.fillRect(0, CONFIG.groundY, CONFIG.worldWidth, canvas.height / camera.zoom);
+
+      ctx.fillStyle = "#3a4d6a";
+      ctx.fillRect(0, CONFIG.groundY + 18, CONFIG.worldWidth, 40);
+
+      ctx.fillStyle = "#495f78";
+      ctx.fillRect(world.playerBase.x - 40, CONFIG.groundY - 80, 80, 80);
+      ctx.fillRect(world.aiBase.x - 40, CONFIG.groundY - 80, 80, 80);
+
+      ctx.fillStyle = "#6b7280";
+      ctx.fillRect(world.mine.x - 30, CONFIG.groundY - 20, 60, 20);
+
+      if (rallyFlag.active) {
+        ctx.strokeStyle = "#facc15";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(rallyFlag.x, CONFIG.groundY - 20);
+        ctx.lineTo(rallyFlag.x, CONFIG.groundY - 60);
+        ctx.stroke();
+        ctx.fillStyle = "#facc15";
+        ctx.fillRect(rallyFlag.x, CONFIG.groundY - 60, 20, 12);
+      }
+
+      entities.forEach(drawStickman);
+
+      ctx.strokeStyle = "rgba(255,255,255,0.3)";
+      projectiles.forEach((p) => {
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(p.x - 12, p.y + 4);
+        ctx.stroke();
+      });
+
+      floatingTexts.forEach((text) => {
+        ctx.fillStyle = text.color;
+        ctx.font = "14px Segoe UI";
+        ctx.fillText(text.text, text.x, text.y);
+      });
+
+      dusts.forEach((dust) => {
+        ctx.fillStyle = "rgba(148,163,184,0.5)";
+        ctx.beginPath();
+        ctx.arc(dust.x, dust.y, 3, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      ctx.restore();
+    };
+
+    const updateWeather = (dt) => {
+      world.weather.forEach((cloud) => {
+        cloud.x += cloud.speed * dt;
+        if (cloud.x > CONFIG.worldWidth + 100) cloud.x = -100;
+      });
+    };
+
+    const gameLoop = (time) => {
+      const dt = Math.min(0.033, (time - lastTime) / 1000 || 0);
+      lastTime = time;
+
+      if (running && !input.pause) {
+        elapsed += dt;
+        stats.time += dt;
+        updateCamera(dt);
+        updateUnits(dt);
+        updateProjectiles(dt);
+        updateFloatingTexts(dt);
+        updateDusts(dt);
+        updateAI(dt);
+        updateBases(dt);
+        updateWeather(dt);
+        cleanupEntities();
+        updateUI();
+      }
+
+      drawWorld();
+      camera.shake = camera.shake ? Math.max(0, camera.shake - dt * 12) : 0;
+      requestAnimationFrame(gameLoop);
+    };
+
+    const resize = () => {
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.floor(window.innerWidth * dpr);
+      canvas.height = Math.floor(window.innerHeight * dpr);
+      canvas.style.width = `${window.innerWidth}px`;
+      canvas.style.height = `${window.innerHeight}px`;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+
+    window.addEventListener("resize", resize);
+    resize();
+
+    document.addEventListener("keydown", (event) => {
+      if (event.code === "KeyA" || event.code === "ArrowLeft") input.left = true;
+      if (event.code === "KeyD" || event.code === "ArrowRight") input.right = true;
+      if (event.code === "Space") {
+        camera.targetX = clamp(world.playerBase.x - canvas.width / 2, 0, CONFIG.worldWidth - canvas.width / camera.zoom);
+      }
+      if (event.code === "KeyP") togglePause();
+      if (event.code === "KeyQ") { input.stance = "hold"; }
+      if (event.code === "KeyE") { input.stance = "push"; }
+      const unitType = hotkeys[event.code];
+      if (unitType) spawnUnit(unitType, "player");
+    });
+
+    document.addEventListener("keyup", (event) => {
+      if (event.code === "KeyA" || event.code === "ArrowLeft") input.left = false;
+      if (event.code === "KeyD" || event.code === "ArrowRight") input.right = false;
+    });
+
+    canvas.addEventListener("click", (event) => {
+      const rect = canvas.getBoundingClientRect();
+      const x = (event.clientX - rect.left) / camera.zoom + camera.x;
+      rallyFlag.x = clamp(x, world.playerBase.x + 60, world.aiBase.x - 60);
+      rallyFlag.active = true;
+      audio.click();
+    });
+
+    canvas.addEventListener("wheel", (event) => {
+      input.zoom = clamp(input.zoom + event.deltaY * CONFIG.zoom.speed, CONFIG.zoom.min, CONFIG.zoom.max);
+    });
+
+    const togglePause = () => {
+      if (!running) return;
+      input.pause = !input.pause;
+      pauseEl.classList.toggle("hidden", !input.pause);
+    };
+
+    document.getElementById("start").addEventListener("click", () => {
+      audio.init();
+      audio.click();
+      menuEl.classList.add("hidden");
+      hudEl.style.opacity = "1";
+      running = true;
+      input.pause = false;
+      resetGame();
+      saveSettings();
+    });
+
+    document.getElementById("reset").addEventListener("click", () => {
+      localStorage.removeItem(SETTINGS_KEY);
+      loadSettings();
+      audio.click();
+    });
+
+    document.getElementById("resume").addEventListener("click", togglePause);
+    document.getElementById("restart").addEventListener("click", () => {
+      resetGame();
+      pauseEl.classList.add("hidden");
+      input.pause = false;
+    });
+
+    document.getElementById("backMenu").addEventListener("click", () => {
+      pauseEl.classList.add("hidden");
+      endScreenEl.classList.add("hidden");
+      menuEl.classList.remove("hidden");
+      running = false;
+    });
+
+    document.getElementById("endRestart").addEventListener("click", () => {
+      endScreenEl.classList.add("hidden");
+      running = true;
+      resetGame();
+    });
+
+    document.getElementById("endMenu").addEventListener("click", () => {
+      endScreenEl.classList.add("hidden");
+      menuEl.classList.remove("hidden");
+      running = false;
+    });
+
+    document.getElementById("stanceHold").addEventListener("click", () => { input.stance = "hold"; });
+    document.getElementById("stancePush").addEventListener("click", () => { input.stance = "push"; });
+
+    document.getElementById("openShop").addEventListener("click", () => {
+      shopEl.classList.remove("hidden");
+      input.pause = true;
+      pauseEl.classList.add("hidden");
+      setupUpgrades();
+    });
+
+    document.getElementById("closeShop").addEventListener("click", () => {
+      shopEl.classList.add("hidden");
+      input.pause = false;
+    });
+
+    volumeSlider.addEventListener("input", (event) => {
+      audio.volume = Number(event.target.value);
+      saveSettings();
+    });
+
+    difficultySelect.addEventListener("change", saveSettings);
+
+    createSpawnButtons();
+    loadSettings();
+    updateUI();
+
+    requestAnimationFrame(gameLoop);
+  </script>
+</body>
+</html>
